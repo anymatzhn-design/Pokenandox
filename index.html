@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pokenandox</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        display: ['Orbitron', 'sans-serif'],
+                        body: ['"DM Sans"', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        :root {
+            /* NUEVOS COLORES: Tonos oscuros de Zinc con acento Cian/Neón */
+            --bg: #09090b; 
+            --bg-surface: #18181b; 
+            --bg-card: #27272a; 
+            --fg: #fafafa; 
+            --fg-muted: #a1a1aa; 
+            --accent: #0ea5e9; /* Azul Cian Neón */
+            --border: #3f3f46; 
+
+            /* Colores de los tipos de Pokemon */
+            --type-normal: #A8A77A; --type-fire: #EE8130; --type-water: #6390F0;
+            --type-electric: #F7D02C; --type-grass: #7AC74C; --type-ice: #96D9D6;
+            --type-fighting: #C22E28; --type-poison: #A33EA1; --type-ground: #E2BF65;
+            --type-flying: #A98FF3; --type-psychic: #F95587; --type-bug: #A6B91A;
+            --type-rock: #B6A136; --type-ghost: #735797; --type-dragon: #6F35FC;
+            --type-dark: #705746; --type-steel: #B7B7CE; --type-fairy: #D685AD;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--fg); overflow-x: hidden; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: var(--bg); }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+        .bg-orb { position: fixed; border-radius: 50%; filter: blur(120px); pointer-events: none; z-index: 0; opacity: 0.1; animation: orbF 22s ease-in-out infinite alternate; }
+        .bg-orb-1 { width: 500px; height: 500px; background: var(--accent); top: -150px; left: -100px; }
+        .bg-orb-2 { width: 400px; height: 400px; background: #8b5cf6; bottom: -100px; right: -100px; animation-delay: -8s; animation-duration: 28s; }
+        .bg-orb-3 { width: 300px; height: 300px; background: #10b981; top: 40%; left: 60%; animation-delay: -14s; animation-duration: 32s; }
+        @keyframes orbF {
+            0% { transform: translate(0,0) scale(1); }
+            50% { transform: translate(50px,-40px) scale(1.15); }
+            100% { transform: translate(-30px,30px) scale(0.9); }
+        }
+
+        .poke-card {
+            background: var(--bg-card); border: 1px solid var(--border); border-radius: 14px;
+            cursor: pointer; transition: all 0.25s ease; position: relative; overflow: hidden;
+        }
+        .poke-card:hover {
+            transform: translateY(-5px) scale(1.03); border-color: var(--accent);
+            box-shadow: 0 10px 30px rgba(14, 165, 233, 0.15);
+        }
+        .poke-card:hover img { transform: scale(1.1); }
+        .poke-card img { transition: transform 0.35s ease; image-rendering: -webkit-optimize-contrast; }
+
+        .filter-btn {
+            padding: 5px 13px; border-radius: 18px; font-size: 12px; font-weight: 600;
+            border: 1px solid var(--border); background: transparent; color: var(--fg-muted);
+            cursor: pointer; transition: all 0.2s; white-space: nowrap; font-family: 'DM Sans', sans-serif;
+        }
+        .filter-btn:hover { border-color: var(--fg-muted); color: var(--fg); }
+        .filter-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 2px 10px rgba(14, 165, 233, 0.3); }
+
+        .type-btn {
+            padding: 4px 10px; border-radius: 12px; font-size: 10px; font-weight: 700;
+            border: 2px solid transparent; color: #fff; cursor: pointer;
+            transition: all 0.2s; text-transform: uppercase; letter-spacing: 0.4px;
+            font-family: 'DM Sans', sans-serif; opacity: 0.8;
+        }
+        .type-btn:hover { transform: scale(1.08); filter: brightness(1.2); opacity: 1; }
+        .type-btn.active { border-color: #fff; box-shadow: 0 0 10px rgba(255,255,255,0.25); opacity: 1; }
+
+        .modal-overlay {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 100;
+            opacity: 0; pointer-events: none; transition: opacity 0.3s; backdrop-filter: blur(8px);
+        }
+        .modal-overlay.open { opacity: 1; pointer-events: auto; }
+        .modal-panel {
+            position: fixed; z-index: 101; background: var(--bg-surface);
+            border: 1px solid var(--border); border-radius: 18px;
+            max-width: 540px; width: 94%; max-height: 88vh; overflow-y: auto;
+            left: 50%; top: 50%; transform: translate(-50%, -50%) scale(0.92);
+            opacity: 0; pointer-events: none; transition: all 0.35s cubic-bezier(0.4,0,0.2,1);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+        .modal-panel.open { transform: translate(-50%, -50%) scale(1); opacity: 1; pointer-events: auto; }
+
+        .modal-hero { position: relative; padding: 28px 20px 20px; overflow: hidden; border-radius: 18px 18px 0 0; }
+        .modal-hero::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 30%, var(--bg-surface) 100%); }
+
+        .stat-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+        .stat-label { width: 68px; font-size: 11px; color: var(--fg-muted); text-align: right; flex-shrink: 0; }
+        .stat-val { width: 30px; font-size: 13px; font-weight: 700; text-align: right; flex-shrink: 0; }
+        .stat-track { flex: 1; height: 7px; background: rgba(255,255,255,0.06); border-radius: 4px; overflow: hidden; }
+        .stat-fill { height: 100%; border-radius: 4px; width: 0; transition: width 0.7s cubic-bezier(0.4,0,0.2,1); }
+
+        .type-badge {
+            display: inline-flex; align-items: center; padding: 3px 10px;
+            border-radius: 10px; font-size: 11px; font-weight: 700;
+            color: #fff; text-transform: uppercase; letter-spacing: 0.4px;
+        }
+        .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .info-item { background: rgba(255,255,255,0.03); border-radius: 10px; padding: 10px; border: 1px solid rgba(255,255,255,0.05); }
+        .info-item .label { font-size: 10px; color: var(--fg-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+        .info-item .value { font-size: 14px; font-weight: 700; margin-top: 2px; }
+
+        .evo-stage { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+        .evo-stage img { width: 64px; height: 64px; object-fit: contain; cursor: pointer; transition: transform 0.2s; }
+        .evo-stage img:hover { transform: scale(1.15); }
+        .evo-arrow { display: flex; flex-direction: column; align-items: center; gap: 1px; color: var(--fg-muted); font-size: 10px; padding: 0 2px; }
+
+        .spinner { width: 36px; height: 36px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.7s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .scroll-top-btn {
+            position: fixed; bottom: 20px; right: 20px; z-index: 50;
+            width: 40px; height: 40px; border-radius: 50%; background: var(--accent);
+            border: none; color: #fff; cursor: pointer; font-size: 16px;
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 4px 14px rgba(14, 165, 233, 0.4);
+            transform: translateY(70px); opacity: 0; transition: all 0.3s;
+        }
+        .scroll-top-btn.show { transform: translateY(0); opacity: 1; }
+
+        .loading-screen {
+            position: fixed; inset: 0; z-index: 200; background: var(--bg);
+            display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+            transition: opacity 0.5s;
+        }
+        @media (max-width: 640px) {
+            .modal-panel { width: 100%; max-height: 92vh; border-radius: 16px 16px 0 0; top: auto; bottom: 0; transform: translate(-50%, 100%); }
+            .modal-panel.open { transform: translate(-50%, 0); }
+            .info-grid { grid-template-columns: 1fr; }
+            .evo-stage img { width: 52px; height: 52px; }
+        }
+    </style>
+</head>
+<body class="min-h-screen font-body relative">
+    <div class="bg-orb bg-orb-1"></div>
+    <div class="bg-orb bg-orb-2"></div>
+    <div class="bg-orb bg-orb-3"></div>
+
+    <!-- PANTALLA DE CARGA -->
+    <div id="loading-screen" class="loading-screen">
+        <div class="w-14 h-14 rounded-2xl flex items-center justify-center" style="background: var(--accent); box-shadow: 0 0 20px rgba(14,165,233,0.4);">
+            <i class="fas fa-bolt text-white text-xl"></i>
+        </div>
+        <p class="font-display font-bold text-lg tracking-widest" style="color: var(--accent);">POKENANDOX</p>
+        <p id="loading-text" class="text-xs font-semibold" style="color: var(--fg-muted);">Conectando con la base de datos...</p>
+        <div class="w-48 h-1.5 bg-[var(--border)] rounded-full overflow-hidden mt-2">
+            <div id="loading-bar-fill" class="h-full bg-[var(--accent)] rounded-full w-0 transition-all duration-500 shadow-[0_0_10px_var(--accent)]"></div>
+        </div>
+    </div>
+
+    <!-- MODAL "ACERCA DE" -->
+    <div id="about-modal" class="fixed inset-0 z-[300] opacity-0 pointer-events-none transition-opacity duration-300 flex items-center justify-center bg-black/80 backdrop-blur-sm">
+        <div id="about-panel" class="bg-[var(--bg-surface)] border border-[var(--border)] rounded-2xl p-6 w-[90%] max-w-sm relative transform scale-90 transition-transform duration-300 text-center shadow-2xl">
+            <button onclick="closeAbout()" class="absolute top-4 right-4 text-[var(--fg-muted)] hover:text-white transition-colors"><i class="fas fa-times"></i></button>
+            
+            <div class="w-16 h-16 mx-auto rounded-full flex items-center justify-center mb-4 bg-gradient-to-tr from-[var(--accent)] to-blue-600 shadow-[0_0_20px_rgba(14,165,233,0.4)]">
+                <i class="fas fa-user-astronaut text-white text-2xl"></i>
+            </div>
+            
+            <h2 class="font-display text-2xl font-black text-white tracking-wide mb-1">POKENANDOX</h2>
+            <p class="text-[10px] text-[var(--accent)] font-bold tracking-widest mb-4 uppercase">Sistema Pokedex v2.0</p>
+            
+            <div class="h-px w-16 bg-[var(--border)] mx-auto mb-4"></div>
+            
+            <p class="text-sm text-[var(--fg-muted)] mb-1">Desarrollado y diseñado por</p>
+            <p class="text-xl font-bold text-white mb-6 tracking-wide">Fernando J. Pacheco</p>
+            
+            <button onclick="closeAbout()" class="w-full py-2.5 rounded-xl bg-[var(--bg-card)] border border-[var(--border)] text-sm font-semibold text-[var(--fg)] hover:border-[var(--accent)] hover:text-[var(--accent)] transition-all">¡Genial!</button>
+        </div>
+    </div>
+
+    <!-- CONTENIDO PRINCIPAL -->
+    <div class="relative z-10">
+        <header class="sticky top-0 z-40 border-b border-[var(--border)]" style="background: rgba(9,9,11,0.85); backdrop-filter: blur(16px);">
+            <div class="max-w-7xl mx-auto px-4 py-3">
+                <div class="flex items-center justify-between mb-2.5">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-xl flex items-center justify-center" style="background: var(--accent); box-shadow: 0 0 15px rgba(14,165,233,0.3);">
+                            <i class="fas fa-bolt text-white text-sm"></i>
+                        </div>
+                        <div>
+                            <h1 class="font-display font-black text-xl tracking-wider" style="color: var(--accent); text-shadow: 0 0 10px rgba(14,165,233,0.3);">POKENANDOX</h1>
+                            <p class="text-[10px] font-medium tracking-wide" style="color: var(--fg-muted);">Conteo Oficial — 1025 Pokemon</p>
+                        </div>
+                    </div>
+                    
+                    <!-- Botón Acerca de y Contador -->
+                    <div class="flex items-center gap-4">
+                        <div id="counter" class="font-display text-xs" style="color: var(--fg-muted);">0 / 1025</div>
+                        <button onclick="openAbout()" class="w-8 h-8 rounded-full bg-[var(--bg-card)] border border-[var(--border)] text-[var(--fg-muted)] hover:text-[var(--accent)] hover:border-[var(--accent)] transition-all flex items-center justify-center" title="Acerca de Fernando J. Pacheco">
+                            <i class="fas fa-info text-xs"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="relative">
+                    <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-xs" style="color: var(--fg-muted);"></i>
+                    <input id="search-input" type="text" placeholder="Buscar por nombre o número..."
+                        class="w-full pl-9 pr-4 py-2.5 rounded-xl text-sm font-body outline-none transition-all"
+                        style="background: var(--bg-card); border: 1px solid var(--border); color: var(--fg);"
+                        onfocus="this.style.borderColor='var(--accent)'" onblur="this.style.borderColor='var(--border)'"
+                        aria-label="Buscar Pokemon">
+                </div>
+            </div>
+        </header>
+
+        <div class="max-w-7xl mx-auto px-4 pt-4 pb-1">
+            <div class="flex items-center gap-2 mb-3 overflow-x-auto pb-1" id="gen-filters"></div>
+            <div class="flex items-center gap-1.5 overflow-x-auto pb-2" id="type-filters"></div>
+        </div>
+
+        <main class="max-w-7xl mx-auto px-4 pb-20 mt-2">
+            <div id="pokemon-grid" class="grid gap-3" style="grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));"></div>
+            <div id="no-results" class="hidden text-center py-16">
+                <i class="fas fa-ghost text-4xl mb-3" style="color: var(--fg-muted);"></i>
+                <p class="text-base font-semibold" style="color: var(--fg-muted);">Ningún Pokemon encontrado</p>
+            </div>
+        </main>
+    </div>
+
+    <button id="scroll-top" class="scroll-top-btn" aria-label="Volver arriba"><i class="fas fa-chevron-up"></i></button>
+
+    <div id="modal-overlay" class="modal-overlay"></div>
+    <div id="modal-panel" class="modal-panel" role="dialog" aria-modal="true">
+        <div id="modal-content"></div>
+    </div>
+
+    <script>
+        /* ===== CONSTANTES ===== */
+        const TOTAL = 1025;
+        const BATCH = 60;
+        const spriteUrl = id => `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${id}.png`;
+        const tc = t => `var(--type-${t})`;
+        const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : '';
+        const pad = id => '#' + String(id).padStart(4, '0');
+        const xid = url => { const m = url.match(/\/(\d+)\/?$/); return m ? parseInt(m[1]) : 0; };
+
+        const GENERATIONS = [
+            { id:'all', label:'Todos', min:1, max:9999 },
+            { id:'1', label:'Gen I', min:1, max:151 },
+            { id:'2', label:'Gen II', min:152, max:251 },
+            { id:'3', label:'Gen III', min:252, max:386 },
+            { id:'4', label:'Gen IV', min:387, max:493 },
+            { id:'5', label:'Gen V', min:494, max:649 },
+            { id:'6', label:'Gen VI', min:650, max:721 },
+            { id:'7', label:'Gen VII', min:722, max:809 },
+            { id:'8', label:'Gen VIII', min:810, max:905 },
+            { id:'9', label:'Gen IX', min:906, max:1025 },
+        ];
+        const TYPES = ['normal','fire','water','electric','grass','ice','fighting','poison','ground','flying','psychic','bug','rock','ghost','dragon','dark','steel','fairy'];
+        const TYPE_ES = { normal:'Normal',fire:'Fuego',water:'Agua',electric:'Eléctrico',grass:'Planta',ice:'Hielo',fighting:'Lucha',poison:'Veneno',ground:'Tierra',flying:'Volador',psychic:'Psíquico',bug:'Bicho',rock:'Roca',ghost:'Fantasma',dragon:'Dragón',dark:'Siniestro',steel:'Acero',fairy:'Hada' };
+        const STAT_ES = { hp:'HP', attack:'Ataque', defense:'Defensa', 'special-attack':'At. Esp.', 'special-defense':'Def. Esp.', speed:'Velocidad' };
+        const STAT_COL = { hp:'#FF5959', attack:'#F5AC78', defense:'#FAE078', 'special-attack':'#9DB7F5', 'special-defense':'#A7DB8D', speed:'#FA92B2' };
+        const GROWTH_ES = { 'slow':'Lenta','medium':'Media','fast':'Rápida','medium-slow':'Media-Lenta','medium-fast':'Media-Rápida','slow-then-very-fast':'Lenta→Muy Rápida','fast-then-very-slow':'Rápida→Muy Lenta' };
+
+        /* ===== ESTADO GLOBAL ===== */
+        let allPokemon = [];        
+        let filtered = [];          
+        let shown = 0;              
+        let activeGen = 'all';      
+        let activeType = '';        
+        let query = '';             
+        
+        let detailCache = {};       
+        let speciesCache = {};      
+        let typeCache = {};         
+
+        /* ===== LÓGICA DEL ACERCA DE ===== */
+        function openAbout() {
+            const modal = document.getElementById('about-modal');
+            const panel = document.getElementById('about-panel');
+            modal.classList.remove('opacity-0', 'pointer-events-none');
+            panel.classList.remove('scale-90');
+            panel.classList.add('scale-100');
+        }
+
+        function closeAbout() {
+            const modal = document.getElementById('about-modal');
+            const panel = document.getElementById('about-panel');
+            modal.classList.add('opacity-0', 'pointer-events-none');
+            panel.classList.remove('scale-100');
+            panel.classList.add('scale-90');
+        }
+
+        /* ===== ARRANQUE SÚPER RÁPIDO ===== */
+        async function init() {
+            try {
+                document.getElementById('loading-bar-fill').style.width = '30%';
+                
+                const res = await fetch(`https://pokeapi.co/api/v2/pokemon?limit=${TOTAL}`);
+                if (!res.ok) throw new Error("Error conectando con PokeAPI");
+                
+                const data = await res.json();
+                allPokemon = data.results.map((p, index) => ({
+                    id: index + 1,
+                    name: p.name
+                }));
+
+                document.getElementById('loading-bar-fill').style.width = '100%';
+                document.getElementById('loading-text').textContent = '¡Bienvenido a Pokénandox!';
+
+                setTimeout(() => {
+                    const screen = document.getElementById('loading-screen');
+                    screen.style.opacity = '0';
+                    setTimeout(() => screen.style.display = 'none', 500);
+                    
+                    setupUI();
+                    applyFilters();
+                }, 500);
+
+            } catch (error) {
+                document.getElementById('loading-text').textContent = 'Error de conexión. Recarga la página.';
+                document.getElementById('loading-text').style.color = '#FF5959';
+            }
+        }
+
+        /* ===== LÓGICA DE FILTROS ===== */
+        async function applyFilters() {
+            const grid = document.getElementById('pokemon-grid');
+            
+            if (activeType && !typeCache[activeType]) {
+                grid.innerHTML = '<div class="col-span-full flex justify-center py-10"><div class="spinner"></div></div>';
+            }
+
+            let result = allPokemon;
+
+            if (activeGen !== 'all') {
+                const gen = GENERATIONS.find(g => g.id === activeGen);
+                result = result.filter(p => p.id >= gen.min && p.id <= gen.max);
+            }
+
+            if (query) {
+                const q = query.toLowerCase();
+                result = result.filter(p => p.name.includes(q) || String(p.id).includes(q) || pad(p.id).includes(q));
+            }
+
+            if (activeType) {
+                if (!typeCache[activeType]) {
+                    try {
+                        const res = await fetch(`https://pokeapi.co/api/v2/type/${activeType}`);
+                        const data = await res.json();
+                        typeCache[activeType] = new Set(data.pokemon.map(item => {
+                            const m = item.pokemon.url.match(/\/(\d+)\/?$/);
+                            return m ? parseInt(m[1]) : 0;
+                        }));
+                    } catch(e) {
+                        typeCache[activeType] = new Set();
+                    }
+                }
+                result = result.filter(p => typeCache[activeType].has(p.id));
+            }
+
+            filtered = result;
+            shown = 0;
+            grid.innerHTML = '';
+            document.getElementById('no-results').classList.toggle('hidden', filtered.length > 0);
+            renderBatch();
+        }
+
+        /* ===== RENDERIZADO "LAZY LOAD" ===== */
+        function renderBatch() {
+            const grid = document.getElementById('pokemon-grid');
+            const end = Math.min(shown + BATCH, filtered.length);
+            const frag = document.createDocumentFragment();
+
+            for (let i = shown; i < end; i++) {
+                const p = filtered[i];
+                const card = document.createElement('div');
+                card.className = 'poke-card flex flex-col items-center p-2.5 pt-4';
+                card.onclick = () => openModal(p.id);
+                
+                card.innerHTML = `
+                    <div class="absolute top-1.5 left-2.5 font-display text-[9px] font-medium" style="color:var(--fg-muted);">${pad(p.id)}</div>
+                    <div class="flex gap-1 absolute top-1.5 right-2.5" id="types-${p.id}"></div>
+                    <div class="w-[76px] h-[76px] flex items-center justify-center mb-1.5">
+                        <img src="${spriteUrl(p.id)}" alt="${p.name}" loading="lazy" class="w-full h-full object-contain drop-shadow-lg" onerror="this.style.display='none'">
+                    </div>
+                    <span class="text-[13px] font-semibold text-center leading-tight tracking-wide">${cap(p.name)}</span>
+                `;
+                frag.appendChild(card);
+
+                if (detailCache[p.id] && detailCache[p.id] !== 'fetching') {
+                    fillTypes(p.id, detailCache[p.id].types);
+                } else if (!detailCache[p.id]) {
+                    detailCache[p.id] = 'fetching';
+                    fetch(`https://pokeapi.co/api/v2/pokemon/${p.id}`)
+                        .then(r => r.json())
+                        .then(d => {
+                            detailCache[p.id] = d;
+                            fillTypes(p.id, d.types);
+                        }).catch(() => { detailCache[p.id] = null; });
+                }
+            }
+
+            grid.appendChild(frag);
+            shown = end;
+            document.getElementById('counter').textContent = `${shown} / ${TOTAL}`;
+        }
+
+        function fillTypes(id, types) {
+            const container = document.getElementById(`types-${id}`);
+            if(container && types) {
+                container.innerHTML = types.map(t => `<span style="width:8px;height:8px;border-radius:50%;background:${tc(t.type.name)};display:inline-block;box-shadow:0 0 5px ${tc(t.type.name)}" title="${TYPE_ES[t.type.name]}"></span>`).join('');
+            }
+        }
+
+        /* ===== CONFIGURACIÓN INTERFAZ ===== */
+        function setupUI() {
+            const gf = document.getElementById('gen-filters');
+            gf.innerHTML = GENERATIONS.map(g =>
+                `<button class="filter-btn ${g.id === 'all' ? 'active' : ''}" data-gen="${g.id}">${g.label}</button>`
+            ).join('');
+            gf.addEventListener('click', e => {
+                const b = e.target.closest('[data-gen]');
+                if (!b) return;
+                activeGen = b.dataset.gen;
+                gf.querySelectorAll('.filter-btn').forEach(x => x.classList.toggle('active', x.dataset.gen === activeGen));
+                applyFilters();
+            });
+
+            const tf = document.getElementById('type-filters');
+            tf.innerHTML = TYPES.map(t =>
+                `<button class="type-btn" data-type="${t}" style="background:${tc(t)}">${TYPE_ES[t]}</button>`
+            ).join('');
+            tf.addEventListener('click', e => {
+                const b = e.target.closest('[data-type]');
+                if (!b) return;
+                const t = b.dataset.type;
+                activeType = activeType === t ? '' : t;
+                tf.querySelectorAll('.type-btn').forEach(x => x.classList.toggle('active', x.dataset.type === activeType));
+                applyFilters();
+            });
+
+            let debounce;
+            document.getElementById('search-input').addEventListener('input', e => {
+                clearTimeout(debounce);
+                debounce = setTimeout(() => {
+                    query = e.target.value.trim();
+                    applyFilters();
+                }, 300);
+            });
+
+            window.addEventListener('scroll', () => {
+                if (shown < filtered.length) {
+                    const { scrollTop, scrollHeight, clientHeight } = document.documentElement;
+                    if (scrollTop + clientHeight >= scrollHeight - 300) {
+                        renderBatch();
+                    }
+                }
+                document.getElementById('scroll-top').classList.toggle('show', window.scrollY > 500);
+            });
+
+            document.getElementById('scroll-top').addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+        }
+
+        /* ===== MODAL DE Pokemon ===== */
+        const overlay = document.getElementById('modal-overlay');
+        const panel = document.getElementById('modal-panel');
+        const mc = document.getElementById('modal-content');
+
+        function openModal(id) {
+            overlay.classList.add('open');
+            panel.classList.add('open');
+            document.body.style.overflow = 'hidden';
+            mc.innerHTML = '<div class="flex justify-center py-20"><div class="spinner"></div></div>';
+            loadDetail(id);
+        }
+        
+        function closeModal() {
+            overlay.classList.remove('open');
+            panel.classList.remove('open');
+            document.body.style.overflow = '';
+            mc.innerHTML = '';
+        }
+        
+        overlay.addEventListener('click', closeModal);
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+        async function loadDetail(id) {
+            try {
+                let poke = detailCache[id];
+                if (!poke || poke === 'fetching' || !poke.abilities) {
+                    poke = await fetch(`https://pokeapi.co/api/v2/pokemon/${id}`).then(r => r.json());
+                    detailCache[id] = poke;
+                }
+
+                let species = speciesCache[id];
+                if (!species) {
+                    species = await fetch(`https://pokeapi.co/api/v2/pokemon-species/${id}`).then(r => r.json());
+                    speciesCache[id] = species;
+                }
+
+                let evoData = null;
+                if (species.evolution_chain?.url) {
+                    try { evoData = await fetch(species.evolution_chain.url).then(r => r.json()); } catch(e) {}
+                }
+
+                renderDetail(poke, species, evoData);
+            } catch(e) {
+                mc.innerHTML = '<p class="text-center py-16" style="color:var(--fg-muted);">Error al cargar datos. Intenta de nuevo.</p>';
+            }
+        }
+
+        function renderDetail(poke, species, evoData) {
+            const mt = poke.types[0].type.name;
+            const flavor = getFlavor(species);
+            const genus = getGenus(species);
+            const gen = getGen(species);
+            const typesHtml = poke.types.map(t => `<span class="type-badge" style="background:${tc(t.type.name)}; box-shadow: 0 4px 10px ${tc(t.type.name)}66;">${TYPE_ES[t.type.name]}</span>`).join(' ');
+            const abilities = poke.abilities.map(a =>
+                `<span class="type-badge border border-[var(--border)]" style="background:rgba(0,0,0,0.3);color:var(--fg)">${cap(a.ability.name.replace(/-/g,' '))}${a.is_hidden ? ' <span style="color:var(--accent);font-size:9px;margin-left:4px;">(oculta)</span>' : ''}</span>`
+            ).join(' ');
+
+            const stats = poke.stats.map(s => {
+                const v = s.base_stat;
+                const pct = Math.min((v/255)*100, 100);
+                return `<div class="stat-row"><span class="stat-label">${STAT_ES[s.stat.name] || s.stat.name}</span><span class="stat-val">${v}</span><div class="stat-track"><div class="stat-fill shadow-[0_0_8px_currentColor]" data-w="${pct}" style="background:${STAT_COL[s.stat.name] || '#FFF'}; color:${STAT_COL[s.stat.name] || '#FFF'};"></div></div></div>`;
+            }).join('');
+
+            const total = poke.stats.reduce((a,s) => a + s.base_stat, 0);
+            const h = (poke.height/10).toFixed(1);
+            const w = (poke.weight/10).toFixed(1);
+            const cr = species.capture_rate ?? '—';
+            const bh = species.base_happiness ?? '—';
+            const gr = GROWTH_ES[species.growth_rate?.name] || species.growth_rate?.name || '—';
+            const be = poke.base_experience ?? '—';
+
+            let evoHtml = '<p style="color:var(--fg-muted);font-size:12px">Sin datos de evolución</p>';
+            if (evoData) evoHtml = buildEvo(evoData.chain);
+
+            mc.innerHTML = `
+                <div class="modal-hero" style="background:linear-gradient(135deg, ${tc(mt)}55 0%, var(--bg-surface) 70%)">
+                    <button onclick="closeModal()" class="absolute top-3 right-3 z-10 w-8 h-8 rounded-full flex items-center justify-center bg-black/20 text-white/70 hover:text-white hover:bg-black/40 transition-colors" aria-label="Cerrar"><i class="fas fa-times"></i></button>
+                    <div class="flex items-end justify-between relative z-10 gap-2">
+                        <div class="min-w-0">
+                            <p class="font-display text-xs font-bold mb-0.5 tracking-wider" style="color:var(--accent)">${pad(poke.id)}${gen ? ' — Gen '+gen : ''}</p>
+                            <h2 class="font-display text-xl sm:text-2xl font-black text-white tracking-wide truncate" style="text-shadow: 0 2px 10px rgba(0,0,0,0.5);">${cap(poke.name)}</h2>
+                            ${genus ? `<p class="text-[11px] mt-0.5" style="color:rgba(255,255,255,0.6)">${genus}</p>` : ''}
+                            <div class="flex gap-2 mt-3">${typesHtml}</div>
+                        </div>
+                        <img src="${spriteUrl(poke.id)}" alt="${poke.name}" class="w-32 h-32 sm:w-44 sm:h-44 object-contain flex-shrink-0" style="filter:drop-shadow(0 10px 25px rgba(0,0,0,0.8))">
+                    </div>
+                </div>
+                <div class="px-4 pb-5 relative z-10 pt-2">
+                    <p class="text-[13px] leading-relaxed mb-5 italic" style="color:var(--fg-muted)">"${flavor}"</p>
+                    <div class="info-grid mb-5">
+                        <div class="info-item"><div class="label">Altura</div><div class="value text-[var(--accent)]">${h} m</div></div>
+                        <div class="info-item"><div class="label">Peso</div><div class="value text-[var(--accent)]">${w} kg</div></div>
+                        <div class="info-item"><div class="label">Exp. Base</div><div class="value">${be}</div></div>
+                        <div class="info-item"><div class="label">Captura</div><div class="value">${cr}</div></div>
+                        <div class="info-item"><div class="label">Felicidad</div><div class="value">${bh}</div></div>
+                        <div class="info-item"><div class="label">Crecimiento</div><div class="value text-[13px]">${gr}</div></div>
+                    </div>
+                    <div class="mb-5">
+                        <h3 class="font-display text-[10px] font-bold tracking-widest mb-2.5 text-[var(--accent)]">HABILIDADES</h3>
+                        <div class="flex flex-wrap gap-2">${abilities}</div>
+                    </div>
+                    <div class="mb-5">
+                        <h3 class="font-display text-[10px] font-bold tracking-widest mb-3 text-[var(--accent)]">ESTADÍSTICAS BASE</h3>
+                        ${stats}
+                        <div class="flex justify-between mt-2 px-[76px] border-t border-[var(--border)] pt-2">
+                            <span class="text-[11px] font-bold" style="color:var(--fg-muted)">TOTAL</span>
+                            <span class="text-[13px] font-black text-white">${total}</span>
+                        </div>
+                    </div>
+                    <div>
+                        <h3 class="font-display text-[10px] font-bold tracking-widest mb-3 text-[var(--accent)]">CADENA EVOLUTIVA</h3>
+                        <div class="flex flex-wrap items-center gap-2 justify-center">${evoHtml}</div>
+                    </div>
+                </div>
+            `;
+
+            requestAnimationFrame(() => {
+                setTimeout(() => {
+                    mc.querySelectorAll('.stat-fill[data-w]').forEach(b => { b.style.width = b.dataset.w + '%'; });
+                }, 80);
+            });
+        }
+
+        /* ===== FUNCIONES DE EVOLUCIÓN ===== */
+        function buildEvo(chain) {
+            if (!chain) return '';
+            const stages = flattenEvo(chain);
+            let html = '';
+            stages.forEach((s, i) => {
+                if (i > 0) {
+                    html += `<div class="evo-arrow"><i class="fas fa-chevron-right text-[12px] text-[var(--accent)]"></i><span class="leading-tight text-center max-w-[56px] mt-1" style="color:var(--fg-muted)">${s.trigger || ''}</span></div>`;
+                }
+                html += `<div class="evo-stage p-2 rounded-xl hover:bg-white/5 cursor-pointer transition-colors" onclick="event.stopPropagation();openModal(${s.id})"><img src="${spriteUrl(s.id)}" alt="${s.name}" loading="lazy" class="drop-shadow-md"><span class="text-[11px] font-bold mt-1 tracking-wide">${cap(s.name)}</span></div>`;
+                if (s.branches) {
+                    s.branches.forEach(br => {
+                        html += `<div class="evo-arrow"><i class="fas fa-chevron-right text-[12px] text-[var(--accent)]"></i><span class="leading-tight text-center max-w-[56px] mt-1" style="color:var(--fg-muted)">${br.trigger || ''}</span></div>`;
+                        html += `<div class="evo-stage p-2 rounded-xl hover:bg-white/5 cursor-pointer transition-colors" onclick="event.stopPropagation();openModal(${br.id})"><img src="${spriteUrl(br.id)}" alt="${br.name}" loading="lazy" class="drop-shadow-md"><span class="text-[11px] font-bold mt-1 tracking-wide">${cap(br.name)}</span></div>`;
+                    });
+                }
+            });
+            return html;
+        }
+
+        function flattenEvo(chain) {
+            const result = [];
+            let cur = chain;
+            while (cur) {
+                const entry = { name: cur.species.name, id: xid(cur.species.url), trigger: null, branches: [] };
+                if (cur.evolves_to.length > 0) {
+                    entry.trigger = triggerText(cur.evolves_to[0].evolution_details);
+                    if (cur.evolves_to.length > 1) {
+                        entry.branches = cur.evolves_to.slice(1).map(b => ({ name: b.species.name, id: xid(b.species.url), trigger: triggerText(b.evolution_details) }));
+                    }
+                    cur = cur.evolves_to[0];
+                } else { cur = null; }
+                result.push(entry);
+            }
+            return result;
+        }
+
+        function triggerText(details) {
+            if (!details || !details.length) return '';
+            const d = details[0];
+            const t = d.trigger?.name;
+            if (t === 'level-up') {
+                const p = [];
+                if (d.min_level) p.push('Nv. ' + d.min_level);
+                if (d.min_happiness) p.push('Felicidad ' + d.min_happiness);
+                if (d.known_move) p.push(cap(d.known_move.name.replace(/-/g,' ')));
+                return p.join(', ') || 'Subir nivel';
+            }
+            if (t === 'use-item') return cap(d.item?.name?.replace(/-/g,' ') || 'Piedra/Objeto');
+            if (t === 'trade') return 'Intercambio';
+            return t ? cap(t.replace(/-/g,' ')) : '';
+        }
+
+        function getFlavor(sp) {
+            const es = (sp.flavor_text_entries || []).find(e => e.language.name === 'es');
+            if (es) return es.flavor_text.replace(/[\f\n]/g, ' ');
+            return 'Sin descripción disponible.';
+        }
+        function getGenus(sp) {
+            const es = (sp.genera || []).find(g => g.language.name === 'es');
+            return es ? es.genus : '';
+        }
+        function getGen(sp) {
+            const m = (sp.generation?.url || '').match(/generation\/(\d+)/);
+            return m ? +m[1] : null;
+        }
+
+        /* INICIAR APP */
+        init();
+    </script>
+</body>
+</html>
